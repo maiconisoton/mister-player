@@ -2,6 +2,7 @@
 """Mister Player: servidor local simples, sem login e sem baixar música.
 Serve o index.html e faz a busca no YouTube a partir do próprio PC."""
 import json, os, random, re, urllib.request, urllib.parse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 import os
@@ -59,7 +60,7 @@ def _buscar_innertube(query, limite, meses, cliente):
         data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "pt-BR,pt;q=0.9"},
     )
-    with urllib.request.urlopen(req, timeout=20) as r:
+    with urllib.request.urlopen(req, timeout=8) as r:
         dados = json.load(r)
     achados, vistos = [], set()
     coletar(dados, achados, vistos)
@@ -70,7 +71,7 @@ def _buscar_pagina(query, limite, meses):
     if meses and meses <= 3: url += "&sp=EgIIAw%253D%253D"
     elif meses and meses <= 12: url += "&sp=EgIIBQ%253D%253D"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "pt-BR,pt;q=0.9", "Cookie": "CONSENT=YES+1; SOCS=CAI"})
-    with urllib.request.urlopen(req, timeout=20) as r:
+    with urllib.request.urlopen(req, timeout=8) as r:
         html = r.read().decode("utf-8", "ignore")
     m = re.search(r"ytInitialData\s*=\s*(\{.*?\})\s*;</script>", html, re.S)
     if not m: return []
@@ -80,14 +81,14 @@ def _buscar_pagina(query, limite, meses):
 
 def _buscar_invidious(query, limite, meses):
     req = urllib.request.Request("https://api.invidious.io/instances.json?sort_by=health", headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=10) as r:
+    with urllib.request.urlopen(req, timeout=6) as r:
         instancias = json.load(r)
     for nome, info in instancias:
         if not info.get("api") or info.get("type") != "https": continue
         try:
             url = info["uri"] + "/api/v1/search?q=" + urllib.parse.quote(query) + "&type=video&sort_by=relevance"
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=12) as r:
+            with urllib.request.urlopen(req, timeout=8) as r:
                 dados = json.load(r)
             achados = []
             for v in dados:
@@ -107,19 +108,19 @@ def buscar(query, limite=20, meses=0):
         {"clientName": "IOS", "clientVersion": "19.47.3", "deviceModel": "iPhone16,2", "hl": "pt", "gl": "BR"},
         {"clientName": "TVHTML5", "clientVersion": "7.20241201.00.00", "hl": "pt", "gl": "BR"},
     ]
+    caminhos = [lambda c=c: _buscar_innertube(query, limite, meses, c) for c in clientes]
+    caminhos += [lambda: _buscar_pagina(query, limite, meses), lambda: _buscar_invidious(query, limite, meses)]
     erro = None
-    for cliente in clientes:
-        try:
-            achados = _buscar_innertube(query, limite, meses, cliente)
-            if achados: return achados
-        except Exception as e:
-            erro = e
-    for caminho in (_buscar_pagina, _buscar_invidious):
-        try:
-            achados = caminho(query, limite, meses)
-            if achados: return achados
-        except Exception as e:
-            erro = e
+    with ThreadPoolExecutor(max_workers=len(caminhos)) as ex:
+        futuros = [ex.submit(c) for c in caminhos]
+        for f in as_completed(futuros):
+            try:
+                achados = f.result()
+                if achados:
+                    for outro in futuros: outro.cancel()
+                    return achados
+            except Exception as e:
+                erro = e
     if erro: raise erro
     return []
 
@@ -140,9 +141,11 @@ class Handler(SimpleHTTPRequestHandler):
                     gerais = [q, q + " músicas", q + " melhores", q + " ao vivo", q + " sucessos", q + " top", q + " acústico", q + " clássicos", q + " hits", q + " clipe oficial", q + " oficial", q + " letra", q + " áudio oficial", q + " vídeo oficial", q + " cover", q + " show ao vivo", q + " romântico", q + " sofrência", q + " 2025", q + " 2024", q + " 2023", q + " 2022"]
                     # com filtro de idade curto, busca primeiro o que é recente
                     termos = (recentes + gerais) if meses and meses <= 12 else (gerais + recentes)
-                    for termo in termos:
+                    for i in range(0, len(termos), 4):
                         if len(todas) >= n: break
-                        for m in buscar(termo, 30, meses):
+                        with ThreadPoolExecutor(max_workers=4) as ex:
+                            lotes = list(ex.map(lambda t: buscar(t, 30, meses), termos[i:i+4]))
+                        for m in [m for lote in lotes for m in lote]:
                             if meses and (m.get("ageDays") is None or m["ageDays"] > meses * 30):
                                 continue
                             if m["id"] not in vistos:
