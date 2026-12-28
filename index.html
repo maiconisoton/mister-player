@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mister Player</title>
 <link rel="icon" href="logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#070a14; --panel:#101627; --panel2:#151d33; --text:#eef2ff; --muted:#9aa7c7;
@@ -27,7 +29,7 @@
     background:linear-gradient(135deg,var(--accent),var(--accent2));
     box-shadow:0 8px 24px color-mix(in srgb, var(--accent) 45%, transparent);
   }
-  h1{margin:0;font-size:clamp(21px,3.4vw,30px);letter-spacing:-.02em;line-height:1.1}
+  h1{margin:0;font-family:'Audiowide',system-ui,sans-serif;font-weight:400;font-size:clamp(24px,4vw,36px);line-height:1.15;background:linear-gradient(90deg,#22d3ee,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent}
   .sub{color:var(--muted);font-size:13px;margin-top:2px}
   .badge{margin-left:auto;padding:5px 11px;border:1px solid #2a3555;border-radius:999px;color:var(--muted);font-size:12px;white-space:nowrap}
   .card{
@@ -96,7 +98,7 @@
       <h1>Mister Player</h1>
       <div class="sub">Busque a música ou cole um link — toca aqui dentro, sem baixar nada.</div>
     </div>
-    <div class="badge">versão local</div>
+    <div class="badge">Alpha 1.0.1</div>
   </header>
 
   <section class="card">
@@ -128,18 +130,6 @@
     <div id="results" aria-label="Resultados da busca"></div>
   </section>
 
-  <details class="card">
-    <summary>⭐ Minhas playlists e 🎨 cor do player</summary>
-    <div class="body">
-      <div class="row">
-        <input id="favName" type="text" placeholder="Nome, ex.: Eletrônicas">
-        <button class="ghost" id="saveFav">Salvar playlist atual</button>
-      </div>
-      <div class="hint" style="margin-bottom:10px">Salva a lista pesquisada ou o link de playlist colado na busca. Fica neste navegador, neste aparelho.</div>
-      <div id="favList"></div>
-      <div class="themes" id="themes" style="margin-top:12px"></div>
-    </div>
-  </details>
 
   <section class="card">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px"><img src="dado.webp" alt="Dado MP" style="width:64px;height:64px;object-fit:cover;border-radius:14px"><div style="font-weight:800;font-size:17px">Playlist Aleatória MP</div></div>
@@ -168,7 +158,7 @@
     <div id="genList" style="margin-top:12px"></div>
   </section>
 
-  <footer>Versão local: busca rodando no seu próprio PC.<br>Salvo em Área de trabalho/Projetos/Player.</footer>
+  <footer style="border-top:1px solid #232d4d;padding-top:14px;margin-top:4px"><span style="font-family:'Audiowide',system-ui,sans-serif;background:linear-gradient(90deg,#22d3ee,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent">Mister Player</span> · Alpha 1.0.1<br>Feito por Mr Muse - 2026</footer>
 </div>
 
 <script>
@@ -193,29 +183,6 @@ function fmtDur(sec){
   return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
 }
 
-/* ---------- temas ---------- */
-const THEMES = [
-  ["Ciano + violeta", "#22d3ee", "#a78bfa"],
-  ["Verde neon",      "#34d399", "#22d3ee"],
-  ["Laranja quente",  "#fb923c", "#f43f5e"],
-  ["Rosa + azul",     "#f472b6", "#60a5fa"],
-  ["Amarelo som",     "#facc15", "#fb923c"]
-];
-function applyTheme(i){
-  const t = THEMES[i] || THEMES[0];
-  document.documentElement.style.setProperty("--accent", t[1]);
-  document.documentElement.style.setProperty("--accent2", t[2]);
-  store.set("theme", i);
-  [...$("themes").children].forEach((el, j) => el.setAttribute("aria-pressed", j === i ? "true" : "false"));
-}
-THEMES.forEach((t, i) => {
-  const b = document.createElement("button");
-  b.className = "swatch"; b.title = t[0]; b.setAttribute("aria-label", t[0]);
-  b.style.background = "linear-gradient(135deg," + t[1] + "," + t[2] + ")";
-  b.onclick = () => applyTheme(i);
-  $("themes").appendChild(b);
-});
-applyTheme(store.get("theme", 0));
 
 /* ---------- link do YouTube ---------- */
 function parseYouTube(raw){
@@ -462,47 +429,6 @@ async function go(){
 $("go").onclick = go;
 $("q").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
 
-/* ---------- playlists salvas ---------- */
-function renderFavs(){
-  const favs = store.get("favs", []);
-  const box = $("favList"); box.innerHTML = "";
-  if (!favs.length) {
-    box.innerHTML = '<div class="hint">Nenhuma salva ainda. Cole um link na busca, dê um nome e salve.</div>';
-    return;
-  }
-  favs.forEach((f, i) => {
-    const row = document.createElement("div"); row.className = "fav";
-    const name = document.createElement("span"); name.textContent = "🎵 " + f.name;
-    const play = document.createElement("button"); play.textContent = "▶ Tocar";
-    play.onclick = () => {
-      window.scrollTo({top:0, behavior:"smooth"});
-      if (Array.isArray(f.songs) && f.songs.length) {
-        queue = f.songs; queueIndex = -1; renderResults(queue);
-        setMsg("⭐ Playlist “" + esc(f.name) + "” carregada com " + queue.length + " músicas.");
-        playFromQueue(0);
-      } else { $("q").value = f.link; go(); }
-    };
-    const del = document.createElement("button"); del.className = "ghost"; del.textContent = "Excluir";
-    del.onclick = () => { const a = store.get("favs", []); a.splice(i, 1); store.set("favs", a); renderFavs(); };
-    row.append(name, play, del); box.appendChild(row);
-  });
-}
-$("saveFav").onclick = function(){
-  const link = $("q").value.trim();
-  const name = $("favName").value.trim() || link || "Minha playlist";
-  const favs = store.get("favs", []);
-  if (queue.length) {
-    favs.unshift({ name, songs: queue });
-  } else if (parseYouTube(link)) {
-    favs.unshift({ name, link });
-  } else {
-    setMsg("Pesquise uma música ou cole um link de playlist primeiro, aí salva aqui. ⭐", true);
-    window.scrollTo({top:0, behavior:"smooth"});
-    return;
-  }
-  store.set("favs", favs.slice(0, 30));
-  $("favName").value = "";
-  renderFavs();
   setMsg("Salvei “" + esc(name) + "” nas suas playlists. ⭐ Ela já apareceu na lista aqui embaixo.");
 };
 renderFavs();
@@ -523,16 +449,12 @@ async function createRandomPlaylist(){
     if (!Array.isArray(results) || !results.length) throw new Error("sem resultados");
     queue = results; queueIndex = -1; renderResults(queue);
     const name = "Aleatória MP: " + keyword + " (" + queue.length + ")";
-    const favs = store.get("favs", []);
-    favs.unshift({ name, songs: queue });
-    store.set("favs", favs.slice(0, 30));
-    renderFavs();
     saveGenerated(name, queue);
-    setMsg("🎲 Playlist criada e salva em Minhas playlists: “" + esc(name) + "”. O link ficou guardado aqui embaixo, com a data. Tocando a primeira!");
+    setMsg("🎲 Playlist criada: “" + esc(name) + "”. O link ficou guardado aqui embaixo, com a data. Tocando a primeira!");
     window.scrollTo({top:0, behavior:"smooth"});
     playFromQueue(0);
   } catch(e){
-    setMsg("Não consegui montar a playlist agora. Confere se o Mister Player foi aberto pelo iniciar-player.sh e tenta de novo.", true);
+    setMsg("Não consegui montar a playlist agora. Tenta de novo daqui a pouco.", true);
   } finally {
     creatingRandom = false;
     $("randGo").textContent = "Criar playlist";
