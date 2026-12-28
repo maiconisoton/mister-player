@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mister Player: servidor local simples, sem login e sem baixar música.
 Serve o index.html e faz a busca no YouTube a partir do próprio PC."""
-import json, os, random, re, urllib.request, urllib.parse
+import json, os, random, re, time, urllib.request, urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
@@ -147,10 +147,15 @@ class Handler(SimpleHTTPRequestHandler):
                     gerais = [q, q + " músicas", q + " melhores", q + " ao vivo", q + " sucessos", q + " top", q + " acústico", q + " clássicos", q + " hits", q + " clipe oficial", q + " oficial", q + " letra", q + " áudio oficial", q + " vídeo oficial", q + " cover", q + " show ao vivo", q + " romântico", q + " sofrência", q + " 2025", q + " 2024", q + " 2023", q + " 2022"]
                     # com filtro de idade curto, busca primeiro o que é recente
                     termos = (recentes + gerais) if meses and meses <= 12 else (gerais + recentes)
+                    inicio = time.time()
+                    def buscar_seguro(t):
+                        try: return buscar(t, 30, meses)
+                        except Exception: return []
                     for i in range(0, len(termos), 4):
                         if len(todas) >= n: break
+                        if todas and time.time() - inicio > 35: break
                         with ThreadPoolExecutor(max_workers=4) as ex:
-                            lotes = list(ex.map(lambda t: buscar(t, 30, meses), termos[i:i+4]))
+                            lotes = list(ex.map(buscar_seguro, termos[i:i+4]))
                         for m in [m for lote in lotes for m in lote]:
                             if meses and (m.get("ageDays") is None or m["ageDays"] > meses * 30):
                                 continue
