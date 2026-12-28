@@ -112,12 +112,15 @@ def buscar(query, limite=20, meses=0):
     caminhos += [lambda: _buscar_pagina(query, limite, meses), lambda: _buscar_invidious(query, limite, meses)]
     erro = None
     melhor = []
+    vistos = set()
     with ThreadPoolExecutor(max_workers=len(caminhos)) as ex:
         futuros = [ex.submit(c) for c in caminhos]
         for f in as_completed(futuros):
             try:
                 achados = f.result()
-                if len(achados) > len(melhor): melhor = achados
+                for m in achados:
+                    if m["id"] not in vistos:
+                        vistos.add(m["id"]); melhor.append(m)
                 if len(melhor) >= min(limite, 15):
                     for outro in futuros: outro.cancel()
                     return melhor
@@ -156,7 +159,7 @@ class Handler(SimpleHTTPRequestHandler):
                     random.shuffle(todas)
                     corpo = json.dumps(todas[:n]).encode()
                 else:
-                    corpo = json.dumps(buscar(q) if q else []).encode()
+                    corpo = json.dumps(buscar(q, 50) if q else []).encode()
                 codigo = 200
             except Exception as e:
                 corpo = json.dumps({"erro": str(e)}).encode(); codigo = 502
