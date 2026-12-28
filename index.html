@@ -88,6 +88,15 @@
   .swatch{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0}
   .swatch[aria-pressed=true]{border-color:#fff}
   footer{color:var(--muted);font-size:12px;text-align:center;line-height:1.6}
+  @media (max-width:640px){
+    header{gap:10px}
+    header img{width:104px !important;height:72px !important}
+    .badge{padding:4px 8px;font-size:11px}
+    .rand-row{flex-direction:column}
+    .rand-row input,.rand-row select,.rand-row button{width:100%;flex:none}
+    .controls button{padding:10px 11px}
+  }
+
 </style>
 </head>
 <body>
@@ -96,9 +105,9 @@
     <img src="logo.webp" alt="Logo Mister Player" style="width:150px;height:100px;object-fit:cover;border-radius:13px;flex:none">
     <div>
       <h1>Mister Player</h1>
-      <div class="sub">Busque a música ou cole um link — toca aqui dentro, sem baixar nada.</div>
+      <div class="sub">Busque ou cole um link. Toca aqui.</div>
     </div>
-    <div class="badge">Alpha 1.0.1</div>
+    <div class="badge">Alpha 1.0.2</div>
   </header>
 
   <section class="card">
@@ -134,7 +143,7 @@
   <section class="card">
     <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px"><img src="dado.webp" alt="Dado MP" style="width:64px;height:64px;object-fit:cover;border-radius:14px"><div style="font-weight:800;font-size:17px">Playlist Aleatória MP</div></div>
     <div class="hint" style="margin:0 0 10px">Digite uma palavra-chave, escolha quantas músicas e eu monto a playlist pra você. Pedir muitas músicas num prazo curto (ex.: 50 em 3 meses) pode demorar mais e vir com menos músicas, porque a busca fica mais difícil.</div>
-    <div class="row">
+    <div class="row rand-row">
       <input id="randQ" type="text" placeholder="Ex.: Sertanejo, Eletrônicas, Anos 2000…" autocomplete="off">
       <select id="randN" aria-label="Quantidade de músicas">
         <option value="15">15 músicas</option>
@@ -158,7 +167,7 @@
     <div id="genList" style="margin-top:12px"></div>
   </section>
 
-  <footer style="border-top:1px solid #232d4d;padding-top:14px;margin-top:4px"><span style="font-family:'Audiowide',system-ui,sans-serif;background:linear-gradient(90deg,#22d3ee,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent">Mister Player</span> · Alpha 1.0.1<br>Feito por Mr Muse - 2026</footer>
+  <footer style="border-top:1px solid #232d4d;padding-top:14px;margin-top:4px"><span style="font-family:'Audiowide',system-ui,sans-serif;background:linear-gradient(90deg,#22d3ee,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent">Mister Player</span> · Alpha 1.0.2<br>Feito por Mr Muse - 2026</footer>
 </div>
 
 <script>
