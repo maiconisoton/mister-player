@@ -46,23 +46,82 @@ def coletar(obj, achados, vistos):
     elif isinstance(obj, list):
         for item in obj: coletar(item, achados, vistos)
 
-def buscar(query, limite=20, meses=0):
-    payload = {"context": {"client": {"clientName": "WEB", "clientVersion": "2.20241201.00.00", "hl": "pt", "gl": "BR"}}, "query": query}
-    # filtro de data do próprio YouTube: último mês / este ano
+def _filtrar(achados, limite):
+    achados = [m for m in achados if 60 <= m["duration"] <= 1800]
+    return achados[:limite]
+
+def _buscar_innertube(query, limite, meses, cliente):
+    payload = {"context": {"client": cliente}, "query": query}
     if meses and meses <= 3: payload["params"] = "EgIIAw=="
     elif meses and meses <= 12: payload["params"] = "EgIIBQ=="
     req = urllib.request.Request(
         "https://www.youtube.com/youtubei/v1/search?prettyPrint=false",
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+        headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "pt-BR,pt;q=0.9"},
     )
     with urllib.request.urlopen(req, timeout=20) as r:
         dados = json.load(r)
     achados, vistos = [], set()
     coletar(dados, achados, vistos)
-    # foco em músicas: fora sets/lives longos (mais de 30 min) e vídeos curtinhos
-    achados = [m for m in achados if 60 <= m["duration"] <= 1800]
-    return achados[:limite]
+    return _filtrar(achados, limite)
+
+def _buscar_pagina(query, limite, meses):
+    url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote(query) + "&hl=pt&gl=BR"
+    if meses and meses <= 3: url += "&sp=EgIIAw%253D%253D"
+    elif meses and meses <= 12: url += "&sp=EgIIBQ%253D%253D"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "pt-BR,pt;q=0.9", "Cookie": "CONSENT=YES+1; SOCS=CAI"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        html = r.read().decode("utf-8", "ignore")
+    m = re.search(r"ytInitialData\s*=\s*(\{.*?\})\s*;</script>", html, re.S)
+    if not m: return []
+    achados, vistos = [], set()
+    coletar(json.loads(m.group(1)), achados, vistos)
+    return _filtrar(achados, limite)
+
+def _buscar_invidious(query, limite, meses):
+    req = urllib.request.Request("https://api.invidious.io/instances.json?sort_by=health", headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        instancias = json.load(r)
+    for nome, info in instancias:
+        if not info.get("api") or info.get("type") != "https": continue
+        try:
+            url = info["uri"] + "/api/v1/search?q=" + urllib.parse.quote(query) + "&type=video&sort_by=relevance"
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=12) as r:
+                dados = json.load(r)
+            achados = []
+            for v in dados:
+                if v.get("type") != "video": continue
+                achados.append({"id": v["videoId"], "title": v.get("title") or "Sem título", "author": v.get("author") or "", "duration": int(v.get("lengthSeconds") or 0), "thumb": "https://i.ytimg.com/vi/" + v["videoId"] + "/mqdefault.jpg", "ageDays": None})
+            achados = _filtrar(achados, limite)
+            if achados: return achados
+        except Exception:
+            continue
+    return []
+
+def buscar(query, limite=20, meses=0):
+    clientes = [
+        {"clientName": "WEB", "clientVersion": "2.20241201.00.00", "hl": "pt", "gl": "BR"},
+        {"clientName": "WEB_REMIX", "clientVersion": "1.20241201.00.00", "hl": "pt", "gl": "BR"},
+        {"clientName": "ANDROID", "clientVersion": "19.47.53", "androidSdkVersion": 30, "hl": "pt", "gl": "BR"},
+        {"clientName": "IOS", "clientVersion": "19.47.3", "deviceModel": "iPhone16,2", "hl": "pt", "gl": "BR"},
+        {"clientName": "TVHTML5", "clientVersion": "7.20241201.00.00", "hl": "pt", "gl": "BR"},
+    ]
+    erro = None
+    for cliente in clientes:
+        try:
+            achados = _buscar_innertube(query, limite, meses, cliente)
+            if achados: return achados
+        except Exception as e:
+            erro = e
+    for caminho in (_buscar_pagina, _buscar_invidious):
+        try:
+            achados = caminho(query, limite, meses)
+            if achados: return achados
+        except Exception as e:
+            erro = e
+    if erro: raise erro
+    return []
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
