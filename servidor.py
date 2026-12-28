@@ -111,16 +111,19 @@ def buscar(query, limite=20, meses=0):
     caminhos = [lambda c=c: _buscar_innertube(query, limite, meses, c) for c in clientes]
     caminhos += [lambda: _buscar_pagina(query, limite, meses), lambda: _buscar_invidious(query, limite, meses)]
     erro = None
+    melhor = []
     with ThreadPoolExecutor(max_workers=len(caminhos)) as ex:
         futuros = [ex.submit(c) for c in caminhos]
         for f in as_completed(futuros):
             try:
                 achados = f.result()
-                if achados:
+                if len(achados) > len(melhor): melhor = achados
+                if len(melhor) >= min(limite, 15):
                     for outro in futuros: outro.cancel()
-                    return achados
+                    return melhor
             except Exception as e:
                 erro = e
+    if melhor: return melhor
     if erro: raise erro
     return []
 
