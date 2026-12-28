@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mister Player</title>
+<link rel="icon" href="logo.webp">
+<style>
+  :root{
+    --bg:#070a14; --panel:#101627; --panel2:#151d33; --text:#eef2ff; --muted:#9aa7c7;
+    --accent:#22d3ee; --accent2:#a78bfa; --radius:18px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;
+    background:
+      radial-gradient(900px 500px at 15% -10%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 60%),
+      radial-gradient(800px 500px at 90% 0%, color-mix(in srgb, var(--accent2) 24%, transparent), transparent 60%),
+      var(--bg);
+    padding:16px 14px 28px;
+  }
+  .wrap{max-width:860px;margin:0 auto}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .logo{
+    width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-size:22px;flex:none;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    box-shadow:0 8px 24px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  h1{margin:0;font-size:clamp(21px,3.4vw,30px);letter-spacing:-.02em;line-height:1.1}
+  .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .badge{margin-left:auto;padding:5px 11px;border:1px solid #2a3555;border-radius:999px;color:var(--muted);font-size:12px;white-space:nowrap}
+  .card{
+    background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid #232d4d;border-radius:var(--radius);padding:14px;margin-bottom:12px;
+    box-shadow:0 16px 36px rgba(0,0,0,.35);
+  }
+  .row{display:flex;gap:9px}
+  input[type=text],input[type=url],select{
+    flex:1;min-width:0;background:#0a0f1f;color:var(--text);
+    border:1px solid #2a3555;border-radius:12px;padding:12px 14px;font-size:16px;outline:none;
+  }
+  input:focus{border-color:var(--accent)}
+  button{
+    border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:700;cursor:pointer;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));color:#06121f;white-space:nowrap;
+  }
+  button.ghost{background:#0a0f1f;color:var(--text);border:1px solid #2a3555;font-weight:600}
+  button:active{transform:translateY(1px)}
+  .hint{color:var(--muted);font-size:13px;margin-top:8px;line-height:1.45}
+  .msg{margin-top:8px;font-size:14px;color:var(--muted);line-height:1.5}
+  .msg.err{color:#fda4af}
+  .msg a{color:var(--accent)}
+  .stage{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9;max-height:52vh;margin:0 auto;width:100%}
+  .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .empty{
+    position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--muted);
+    background:radial-gradient(500px 260px at 50% 40%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 65%);
+  }
+  .empty .big{font-size:44px;margin-bottom:6px}
+  .controls{display:flex;align-items:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .controls button{padding:10px 13px}
+  .controls .spacer{flex:1}
+  .now{font-weight:700;min-height:1.35em;max-width:100%}
+  .now small{display:block;color:var(--muted);font-weight:500}
+  /* resultados da busca: painel com rolagem própria, pra página não ficar comprida */
+  #results{display:none;margin-top:12px;max-height:300px;overflow:auto;border-top:1px solid #232d4d;padding-top:8px}
+  .result{display:flex;gap:11px;align-items:center;width:100%;text-align:left;background:transparent;color:var(--text);
+    border:1px solid transparent;border-radius:12px;padding:7px 8px;cursor:pointer;font-weight:500;white-space:normal}
+  .result:hover{background:#0a0f1f;border-color:#232d4d}
+  .result.playing{background:#0a0f1f;border-color:var(--accent)}
+  .result .num{color:var(--muted);font-weight:700;min-width:30px;text-align:right;flex:none}
+  .result img{width:92px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:#000}
+  .result .t{flex:1;min-width:0}
+  .result .t b{display:block;font-size:14px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .result .t small{color:var(--muted)}
+  .result .dur{color:var(--muted);font-size:12px;flex:none}
+  details.card{padding:0}
+  details.card summary{cursor:pointer;padding:13px 14px;font-weight:700;list-style:none}
+  details.card summary::-webkit-details-marker{display:none}
+  details.card .body{padding:0 14px 14px}
+  .fav{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid #232d4d;border-radius:12px;margin-bottom:7px;background:#0a0f1f}
+  .fav span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fav button{padding:7px 11px;font-size:13px}
+  .themes{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  .swatch{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0}
+  .swatch[aria-pressed=true]{border-color:#fff}
+  footer{color:var(--muted);font-size:12px;text-align:center;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="logo.webp" alt="Logo Mister Player" style="width:150px;height:100px;object-fit:cover;border-radius:13px;flex:none">
+    <div>
+      <h1>Mister Player</h1>
+      <div class="sub">Busque a música ou cole um link — toca aqui dentro, sem baixar nada.</div>
+    </div>
+    <div class="badge">versão local</div>
+  </header>
+
+  <section class="card">
+    <div class="row">
+      <input id="q" type="text" placeholder="🔎 Nome da música, artista… ou cole um link do YouTube" autocomplete="off" enterkeyhint="search">
+      <button id="go">Buscar</button>
+    </div>
+    <div id="msg" class="msg" role="status"></div>
+
+    <div class="stage" style="margin-top:12px">
+      <div id="yt"></div>
+      <div class="empty" id="empty">
+        <div>
+          <div class="big">🎵</div>
+          <div>Busque uma música ali em cima<br>ou cole o link de uma playlist.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="ghost" id="prev" title="Anterior">⏮</button>
+      <button id="playPause">▶ Play</button>
+      <button class="ghost" id="next" title="Próxima">⏭</button>
+      <button class="ghost" id="shuffle" aria-pressed="false">🔀</button>
+      <div class="spacer"></div>
+      <div class="now"><span id="nowTitle">Nada tocando ainda</span><small id="nowState"></small></div>
+    </div>
+
+    <div id="results" aria-label="Resultados da busca"></div>
+  </section>
+
+  <details class="card">
+    <summary>⭐ Minhas playlists e 🎨 cor do player</summary>
+    <div class="body">
+      <div class="row">
+        <input id="favName" type="text" placeholder="Nome, ex.: Eletrônicas">
+        <button class="ghost" id="saveFav">Salvar playlist atual</button>
+      </div>
+      <div class="hint" style="margin-bottom:10px">Salva a lista pesquisada ou o link de playlist colado na busca. Fica neste navegador, neste aparelho.</div>
+      <div id="favList"></div>
+      <div class="themes" id="themes" style="margin-top:12px"></div>
+    </div>
+  </details>
+
+  <section class="card">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px"><img src="dado.webp" alt="Dado MP" style="width:64px;height:64px;object-fit:cover;border-radius:14px"><div style="font-weight:800;font-size:17px">Playlist Aleatória MP</div></div>
+    <div class="hint" style="margin:0 0 10px">Digite uma palavra-chave, escolha quantas músicas e eu monto a playlist pra você. Pedir muitas músicas num prazo curto (ex.: 50 em 3 meses) pode demorar mais e vir com menos músicas, porque a busca fica mais difícil.</div>
+    <div class="row">
+      <input id="randQ" type="text" placeholder="Ex.: Sertanejo, Eletrônicas, Anos 2000…" autocomplete="off">
+      <select id="randN" aria-label="Quantidade de músicas">
+        <option value="15">15 músicas</option>
+        <option value="30" selected>30 músicas</option>
+        <option value="50">50 músicas</option>
+        <option value="100">100 músicas</option>
+      </select>
+      <select id="randAge" aria-label="Idade do vídeo">
+        <option value="0">Qualquer idade</option>
+        <option value="3">Últimos 3 meses</option>
+        <option value="6">Últimos 6 meses</option>
+        <option value="12">Últimos 12 meses</option>
+        <option value="24">Últimos 2 anos</option>
+      </select>
+      <button id="randGo">Criar playlist</button>
+    </div>
+    <div class="row" style="margin-top:9px">
+      <button class="ghost" id="saveYt" style="flex:1">▶ Salvar Playlist no YouTube</button>
+    </div>
+    <div class="hint">Abre essa lista no YouTube já montada. O YouTube não deixa salvar essa lista temporária na biblioteca, então o link de cada playlist gerada fica guardado aqui embaixo, com a data.</div>
+    <div id="genList" style="margin-top:12px"></div>
+  </section>
+
+  <footer>Versão local: busca rodando no seu próprio PC.<br>Salvo em Área de trabalho/Projetos/Player.</footer>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try { const v = localStorage.getItem("player-maicon:" + k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem("player-maicon:" + k, JSON.stringify(v)); } catch(e){} }
+};
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function fmtAge(days){
+  if (days == null) return "";
+  if (days <= 0) return "hoje";
+  if (days < 30) return "há " + days + (days === 1 ? " dia" : " dias");
+  if (days < 365) { const m = Math.round(days / 30); return "há " + m + (m === 1 ? " mês" : " meses"); }
+  const a = Math.round(days / 365); return "há " + a + (a === 1 ? " ano" : " anos");
+}
+function fmtDur(sec){
+  sec = Math.round(Number(sec) || 0);
+  if (!sec) return "";
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+}
+
+/* ---------- temas ---------- */
+const THEMES = [
+  ["Ciano + violeta", "#22d3ee", "#a78bfa"],
+  ["Verde neon",      "#34d399", "#22d3ee"],
+  ["Laranja quente",  "#fb923c", "#f43f5e"],
+  ["Rosa + azul",     "#f472b6", "#60a5fa"],
+  ["Amarelo som",     "#facc15", "#fb923c"]
+];
+function applyTheme(i){
+  const t = THEMES[i] || THEMES[0];
+  document.documentElement.style.setProperty("--accent", t[1]);
+  document.documentElement.style.setProperty("--accent2", t[2]);
+  store.set("theme", i);
+  [...$("themes").children].forEach((el, j) => el.setAttribute("aria-pressed", j === i ? "true" : "false"));
+}
+THEMES.forEach((t, i) => {
+  const b = document.createElement("button");
+  b.className = "swatch"; b.title = t[0]; b.setAttribute("aria-label", t[0]);
+  b.style.background = "linear-gradient(135deg," + t[1] + "," + t[2] + ")";
+  b.onclick = () => applyTheme(i);
+  $("themes").appendChild(b);
+});
+applyTheme(store.get("theme", 0));
+
+/* ---------- link do YouTube ---------- */
+function parseYouTube(raw){
+  const text = (raw || "").trim();
+  if (!text || /\s/.test(text)) return null;
+  let url;
+  try { url = new URL(text.startsWith("http") ? text : "https://" + text); }
+  catch(e){ return null; }
+  if (!/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(url.hostname)) return null;
+  const list = url.searchParams.get("list");
+  let video = url.searchParams.get("v");
+  if (!video && url.hostname.includes("youtu.be")) video = url.pathname.slice(1);
+  if (!video) {
+    const m = url.pathname.match(/\/(?:shorts|embed|live)\/([\w-]{6,})/);
+    if (m) video = m[1];
+  }
+  if (list) return { type: "playlist", id: list, video: video || null };
+  if (video) return { type: "video", id: video };
+  return null;
+}
+
+/* ---------- tocador (API oficial do YouTube) ---------- */
+let player = null, apiReady = false, pending = null, shuffleOn = false;
+let queue = [], queueIndex = -1;   /* fila vinda dos resultados da busca */
+
+window.onYouTubeIframeAPIReady = function(){
+  apiReady = true;
+  if (pending) { const p = pending; pending = null; start(p); }
+};
+(function loadApi(){
+  const s = document.createElement("script");
+  s.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(s);
+})();
+
+function setMsg(html, isErr){
+  const m = $("msg"); m.innerHTML = html || ""; m.className = "msg" + (isErr ? " err" : "");
+}
+
+function start(parsed){
+  if (!apiReady) { pending = parsed; setMsg("Carregando o tocador do YouTube…"); return; }
+  $("empty").style.display = "none";
+  const opts = {
+    width: "100%", height: "100%",
+    playerVars: { autoplay: 1, rel: 0, modestbranding: 1 },
+    events: { onReady: e => e.target.playVideo(), onStateChange: onState }
+  };
+  if (parsed.type === "playlist") {
+    opts.playerVars.listType = "playlist";
+    opts.playerVars.list = parsed.id;
+  } else {
+    opts.videoId = parsed.id;
+  }
+  if (player && player.destroy) player.destroy();
+  const holder = document.createElement("div"); holder.id = "yt";
+  const old = document.querySelector(".stage iframe, .stage #yt");
+  if (old) old.replaceWith(holder); else document.querySelector(".stage").prepend(holder);
+  player = new YT.Player("yt", opts);
+}
+
+function playFromQueue(i){
+  if (i < 0 || i >= queue.length) return;
+  queueIndex = i;
+  start({ type: "video", id: queue[i].id });
+  $("nowTitle").textContent = queue[i].title;
+  markPlaying();
+}
+
+function onState(e){
+  const playing = e.data === YT.PlayerState.PLAYING;
+  $("playPause").textContent = playing ? "⏸ Pausar" : "▶ Play";
+  const states = { "-1":"preparando…", "0":"terminou", "1":"tocando agora", "2":"pausado", "3":"carregando…", "5":"pronto" };
+  $("nowState").textContent = states[String(e.data)] || "";
+  try {
+    const d = player.getVideoData();
+    if (d && d.title) $("nowTitle").textContent = d.title;
+  } catch(err){}
+  if (playing && shuffleOn) { try { player.setShuffle(true); } catch(err){} }
+  /* acabou uma música da busca: toca a próxima da fila */
+  if (e.data === YT.PlayerState.ENDED && queue.length && queueIndex >= 0) {
+    const next = shuffleOn
+      ? Math.floor(Math.random() * queue.length)
+      : queueIndex + 1;
+    if (next < queue.length && next !== queueIndex) playFromQueue(next);
+  }
+}
+
+$("playPause").onclick = function(){
+  /* pesquisou e ainda não tocou nada da lista: Play toca a primeira música */
+  if (queue.length && queueIndex < 0) { playFromQueue(0); return; }
+  if (!player || !player.getPlayerState) { $("go").click(); return; }
+  if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo();
+  else player.playVideo();
+};
+$("next").onclick = function(){
+  if (queue.length && queueIndex >= 0) {
+    if (shuffleOn && queue.length > 1) {
+      let n; do { n = Math.floor(Math.random() * queue.length); } while (n === queueIndex);
+      playFromQueue(n);
+    } else if (queueIndex + 1 < queue.length) playFromQueue(queueIndex + 1);
+  }
+  else if (player && player.nextVideo) player.nextVideo();
+};
+$("prev").onclick = function(){
+  if (queue.length && queueIndex > 0) playFromQueue(queueIndex - 1);
+  else if (player && player.previousVideo) player.previousVideo();
+};
+$("shuffle").onclick = function(){
+  shuffleOn = !shuffleOn;
+  this.setAttribute("aria-pressed", shuffleOn ? "true" : "false");
+  this.textContent = shuffleOn ? "🔀 ligado" : "🔀";
+  if (player && player.setShuffle) { try { player.setShuffle(shuffleOn); } catch(e){} }
+  if (shuffleOn && queue.length > 1) {
+    /* embaralha os resultados e já toca uma música aleatória */
+    for (let i = queue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [queue[i], queue[j]] = [queue[j], queue[i]];
+    }
+    renderResults(queue);
+    setMsg("🔀 Embaralhei a lista! Tocando em ordem aleatória.");
+    playFromQueue(0);
+  } else if (shuffleOn) {
+    setMsg("🔀 Aleatório ligado. Busque uma música ou cole uma playlist pra embaralhar.");
+  } else {
+    setMsg("Aleatório desligado, volta pra ordem da lista.");
+  }
+};
+
+/* ---------- busca de música ----------
+   Sem login e sem chave: tenta as instâncias públicas do Invidious
+   (lista viva em api.invidious.io, só as com API e CORS abertos).
+   Se nenhuma responder, oferece abrir a busca no YouTube e a gente
+   liga a busca oficial gratuita junto, com a sua autorização.     */
+async function fetchJson(url, ms){
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms || 7000);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json();
+  } finally { clearTimeout(timer); }
+}
+
+function normalizeInvidious(data){
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter(v => v && v.type === "video" && v.videoId)
+    .map(v => ({
+      id: v.videoId,
+      title: v.title || "Sem título",
+      author: v.author || "",
+      duration: v.lengthSeconds || 0,
+      thumb: "https://i.ytimg.com/vi/" + v.videoId + "/mqdefault.jpg"
+    }));
+}
+
+async function searchMusic(query){
+  if (location.protocol.startsWith("http")) {
+    try {
+      const local = await fetchJson("/api/search?q=" + encodeURIComponent(query), 20000);
+      if (Array.isArray(local) && local.length) return local.slice(0, 20);
+    } catch(e){}
+  }
+  const bases = ["https://yt.chocolatemoo53.com"];
+  try {
+    const instances = await fetchJson("https://api.invidious.io/instances.json?sort_by=health", 6000);
+    (Array.isArray(instances) ? instances : [])
+      .map(e => Array.isArray(e) ? e[1] : e)
+      .filter(i => i && i.type === "https" && i.api === true && i.cors === true && i.uri)
+      .forEach(i => { const u = i.uri.replace(/\/$/, ""); if (!bases.includes(u)) bases.push(u); });
+  } catch(e){}
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    for (const base of bases) {
+      try {
+        const url = base + "/api/v1/search?q=" + encodeURIComponent(query) + "&type=video&page=1&region=BR";
+        const results = normalizeInvidious(await fetchJson(url, 15000));
+        if (results.length) return results.slice(0, 20);
+      } catch(e){ lastErr = e; }
+    }
+  }
+  throw lastErr || new Error("nenhuma instância de busca respondeu");
+}
+
+function markPlaying(){
+  [...$("results").children].forEach((el, i) => el.classList.toggle("playing", i === queueIndex));
+}
+
+function renderResults(results){
+  const box = $("results");
+  box.innerHTML = "";
+  box.style.display = results.length ? "block" : "none";
+  results.forEach((r, i) => {
+    const b = document.createElement("button");
+    b.className = "result";
+    b.innerHTML =
+      '<span class="num">' + (i + 1) + '.</span>' +
+      '<img alt="" loading="lazy" src="' + esc(r.thumb) + '">' +
+      '<span class="t"><b>' + esc(r.title) + "</b><small>" + esc(r.author) + (fmtAge(r.ageDays) ? " · " + fmtAge(r.ageDays) : "") + "</small></span>" +
+      '<span class="dur">' + esc(fmtDur(r.duration)) + "</span>";
+    b.onclick = () => playFromQueue(i);
+    box.appendChild(b);
+  });
+}
+
+let searching = false;
+async function go(){
+  const text = $("q").value.trim();
+  if (!text) { setMsg("Digite o nome de uma música ou cole um link do YouTube.", true); return; }
+
+  const parsed = parseYouTube(text);
+  if (parsed) {
+    queue = []; queueIndex = -1; renderResults([]);
+    setMsg("");
+    store.set("lastLink", text);
+    start(parsed);
+    return;
+  }
+
+  if (searching) return;
+  searching = true;
+  $("go").textContent = "Buscando…";
+  setMsg("Procurando “" + esc(text) + "”…");
+  try {
+    const results = await searchMusic(text);
+    queue = results; queueIndex = -1;
+    renderResults(results);
+    setMsg(results.length + " resultados — toque em um pra tocar aqui. A próxima toca sozinha quando acabar.");
+  } catch(e){
+    queue = []; queueIndex = -1; renderResults([]);
+    const yt = "https://www.youtube.com/results?search_query=" + encodeURIComponent(text);
+    setMsg(
+      "A busca gratuita não respondeu agora (ela depende de servidores públicos que às vezes caem). " +
+      'Você pode <a href="' + yt + '" target="_blank" rel="noopener">ver os resultados no YouTube</a>, ' +
+      "copiar o link da música e colar aqui — ou a gente liga a busca oficial do YouTube, que é gratuita, " +
+      "juntos no seu PC. Nenhum login é usado sem você autorizar.",
+      true
+    );
+  } finally {
+    searching = false;
+    $("go").textContent = "Buscar";
+  }
+}
+$("go").onclick = go;
+$("q").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+
+/* ---------- playlists salvas ---------- */
+function renderFavs(){
+  const favs = store.get("favs", []);
+  const box = $("favList"); box.innerHTML = "";
+  if (!favs.length) {
+    box.innerHTML = '<div class="hint">Nenhuma salva ainda. Cole um link na busca, dê um nome e salve.</div>';
+    return;
+  }
+  favs.forEach((f, i) => {
+    const row = document.createElement("div"); row.className = "fav";
+    const name = document.createElement("span"); name.textContent = "🎵 " + f.name;
+    const play = document.createElement("button"); play.textContent = "▶ Tocar";
+    play.onclick = () => {
+      window.scrollTo({top:0, behavior:"smooth"});
+      if (Array.isArray(f.songs) && f.songs.length) {
+        queue = f.songs; queueIndex = -1; renderResults(queue);
+        setMsg("⭐ Playlist “" + esc(f.name) + "” carregada com " + queue.length + " músicas.");
+        playFromQueue(0);
+      } else { $("q").value = f.link; go(); }
+    };
+    const del = document.createElement("button"); del.className = "ghost"; del.textContent = "Excluir";
+    del.onclick = () => { const a = store.get("favs", []); a.splice(i, 1); store.set("favs", a); renderFavs(); };
+    row.append(name, play, del); box.appendChild(row);
+  });
+}
+$("saveFav").onclick = function(){
+  const link = $("q").value.trim();
+  const name = $("favName").value.trim() || link || "Minha playlist";
+  const favs = store.get("favs", []);
+  if (queue.length) {
+    favs.unshift({ name, songs: queue });
+  } else if (parseYouTube(link)) {
+    favs.unshift({ name, link });
+  } else {
+    setMsg("Pesquise uma música ou cole um link de playlist primeiro, aí salva aqui. ⭐", true);
+    window.scrollTo({top:0, behavior:"smooth"});
+    return;
+  }
+  store.set("favs", favs.slice(0, 30));
+  $("favName").value = "";
+  renderFavs();
+  setMsg("Salvei “" + esc(name) + "” nas suas playlists. ⭐ Ela já apareceu na lista aqui embaixo.");
+};
+renderFavs();
+
+/* ---------- Playlist Aleatória MP ---------- */
+let creatingRandom = false;
+async function createRandomPlaylist(){
+  const keyword = $("randQ").value.trim();
+  const n = $("randN").value;
+  const idade = $("randAge").value;
+  if (!keyword) { setMsg("Digite uma palavra-chave pra Playlist Aleatória MP, ex.: Sertanejo.", true); $("randQ").focus(); return; }
+  if (creatingRandom) return;
+  creatingRandom = true;
+  $("randGo").textContent = "Criando…";
+  setMsg("🎲 Montando sua Playlist Aleatória MP de “" + esc(keyword) + "” com " + n + " músicas…");
+  try {
+    const results = await fetchJson("/api/playlist?q=" + encodeURIComponent(keyword) + "&n=" + encodeURIComponent(n) + "&idade=" + encodeURIComponent(idade), 60000);
+    if (!Array.isArray(results) || !results.length) throw new Error("sem resultados");
+    queue = results; queueIndex = -1; renderResults(queue);
+    const name = "Aleatória MP: " + keyword + " (" + queue.length + ")";
+    const favs = store.get("favs", []);
+    favs.unshift({ name, songs: queue });
+    store.set("favs", favs.slice(0, 30));
+    renderFavs();
+    saveGenerated(name, queue);
+    setMsg("🎲 Playlist criada e salva em Minhas playlists: “" + esc(name) + "”. O link ficou guardado aqui embaixo, com a data. Tocando a primeira!");
+    window.scrollTo({top:0, behavior:"smooth"});
+    playFromQueue(0);
+  } catch(e){
+    setMsg("Não consegui montar a playlist agora. Confere se o Mister Player foi aberto pelo iniciar-player.sh e tenta de novo.", true);
+  } finally {
+    creatingRandom = false;
+    $("randGo").textContent = "Criar playlist";
+  }
+}
+$("randGo").onclick = createRandomPlaylist;
+$("randQ").addEventListener("keydown", e => { if (e.key === "Enter") createRandomPlaylist(); });
+
+/* ---------- Playlists geradas: link + data guardados ---------- */
+function renderGenerated(){
+  const box = $("genList");
+  const gens = store.get("generated", []);
+  if (!gens.length) { box.innerHTML = '<div class="hint">Nenhuma playlist gerada ainda. Ao criar uma, o link e a data ficam guardados aqui.</div>'; return; }
+  box.innerHTML = '<div style="font-weight:700;margin-bottom:8px">Playlists geradas</div>';
+  gens.forEach((g, i) => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #232d4d";
+    row.innerHTML = '<span style="flex:1;min-width:0"><a href="' + esc(g.link) + '" target="_blank" rel="noopener" style="display:block;font-size:14px;font-weight:700;color:var(--accent)">' + esc(g.name) + '</a>' +
+      '<small style="color:var(--muted)">Salva em ' + esc(g.date) + ' · ' + g.count + ' músicas</small></span>';
+    const open = document.createElement("button");
+    open.className = "ghost"; open.textContent = "Abrir";
+    open.onclick = () => window.open(g.link, "_blank", "noopener");
+    const del = document.createElement("button");
+    del.className = "ghost"; del.textContent = "Excluir";
+    del.onclick = () => { const a = store.get("generated", []); a.splice(i, 1); store.set("generated", a); renderGenerated(); };
+    row.appendChild(open); row.appendChild(del);
+    box.appendChild(row);
+  });
+}
+function saveGenerated(name, songs){
+  const ids = songs.slice(0, 50).map(m => m.id).join(",");
+  const link = "https://www.youtube.com/watch_videos?video_ids=" + ids;
+  const date = new Date().toLocaleString("pt-BR", {day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit"});
+  const gens = store.get("generated", []);
+  gens.unshift({ name, link, date, count: songs.length });
+  store.set("generated", gens.slice(0, 30));
+  renderGenerated();
+}
+renderGenerated();
+
+/* ---------- Salvar Playlist no YouTube ----------
+   Sem login aqui: abre a lista montada no YouTube (watch_videos).
+   Salvar direto na conta exigiria login do Google e autorização. */
+$("saveYt").onclick = function(){
+  if (!queue.length) { setMsg("Crie ou pesquise uma lista primeiro, aí dá pra salvar no YouTube. ▶", true); return; }
+  const ids = queue.slice(0, 50).map(m => m.id).join(",");
+  window.open("https://www.youtube.com/watch_videos?video_ids=" + ids, "_blank", "noopener");
+  if (queue.length > 50) setMsg("Abri as primeiras 50 músicas no YouTube (limite dele pra lista montada por link). As outras " + (queue.length - 50) + " ficam aqui no Mister Player.");
+  else setMsg("Abri sua lista no YouTube. O link dela fica guardado em Playlists geradas, aqui embaixo. ▶");
+};
+
+
+/* último link usado volta pra caixa (sem tocar sozinho) */
+const last = store.get("lastLink", "");
+if (last) $("q").value = last;
+</script>
+</body>
+</html>

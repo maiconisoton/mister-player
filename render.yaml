@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: mister-player
+    runtime: python
+    plan: free
+    buildCommand: echo sem dependencias
+    startCommand: python servidor.py
